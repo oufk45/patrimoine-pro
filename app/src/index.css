@@ -1,0 +1,268 @@
+@import 'tailwindcss';
+
+/* Apparence sombre (par défaut) : verre sur bleu nuit */
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', Roboto, sans-serif;
+
+  --color-bg: #0b1722;
+  --color-card: rgb(255 255 255 / 0.1);
+  --color-raised: rgb(255 255 255 / 0.16);
+  /* Tiroirs et bulles : opaques, ils passent au-dessus du contenu */
+  --color-pop: #1e303f;
+  --color-line: rgb(255 255 255 / 0.18);
+  --color-ink: #ffffff;
+  --color-muted: #bcc9d4;
+  --color-gain: #5fe3a1;
+  --color-loss: #ff9c90;
+  --color-tint: #8fd0ff;
+  --color-primary: #ffffff;
+  --color-on-primary: #0b1722;
+
+  /* Classes d'actifs : palettes vérifiées daltonisme / contraste sur chaque fond */
+  --color-etf: #3987e5;
+  --color-stock: #d95926;
+  --color-crypto: #9085e9;
+  --color-cash: #c98500;
+
+  /* Carte : une seule teinte, du faible au fort */
+  --color-map-low: #2f6390;
+  --color-map-high: #d3ebff;
+  --color-map-empty: rgb(255 255 255 / 0.1);
+  --color-map-border: rgb(255 255 255 / 0.22);
+
+  --radius-3xl: 28px;
+  --radius-2xl: 18px;
+  --radius-xl: 14px;
+}
+
+:root {
+  color-scheme: dark;
+  --seg-track: rgb(0 0 0 / 0.24);
+  --seg-thumb: rgb(255 255 255 / 0.22);
+  --seg-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.35);
+  --edge: inset 0 0 0 0.5px rgb(255 255 255 / 0.16), inset 0 1px 0 rgb(255 255 255 / 0.12);
+  --glass: rgb(20 44 60 / 0.9);
+  --dock-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  --wallpaper:
+    radial-gradient(120% 55% at 85% 0%, #1b5f75 0%, transparent 70%), radial-gradient(110% 50% at 0% 36%, #1a4470 0%, transparent 72%),
+    linear-gradient(#11283a, #0b1722 82%);
+  /* Hauteur occupée par le dock, marge basse comprise */
+  --dock: 76px;
+  --dock-active: rgb(255 255 255 / 0.14);
+}
+
+/* Apparence claire : mêmes formes, cartes blanches et bleu système */
+:root[data-appearance='light'] {
+  color-scheme: light;
+  --color-bg: #f2f2f7;
+  --color-card: rgb(255 255 255 / 0.86);
+  --color-raised: #e6e8ee;
+  --color-pop: #ffffff;
+  --color-line: #d1d1d6;
+  --color-ink: #000000;
+  --color-muted: #5c5f66;
+  --color-gain: #0a7545;
+  --color-loss: #c4321f;
+  --color-tint: #0062cc;
+  --color-primary: #0068d6;
+  --color-on-primary: #ffffff;
+  --color-etf: #2a78d6;
+  --color-stock: #eb6834;
+  --color-crypto: #4a3aa7;
+  --color-cash: #c27f00;
+  --color-map-low: #bbd8f8;
+  --color-map-high: #0b4a99;
+  --color-map-empty: #e2e4ea;
+  --color-map-border: #ffffff;
+  --seg-track: rgb(60 70 90 / 0.1);
+  --seg-thumb: #ffffff;
+  --seg-shadow: 0 1px 4px rgb(0 0 0 / 0.14);
+  --edge: inset 0 0 0 0.5px #ffffff;
+  --glass: rgb(255 255 255 / 0.9);
+  --dock-active: rgb(0 104 214 / 0.1);
+  --dock-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 8px 26px rgb(30 50 80 / 0.18);
+  --wallpaper: radial-gradient(120% 45% at 90% 0%, #cfe6f5 0%, transparent 72%), radial-gradient(100% 45% at 0% 34%, #dde5fa 0%, transparent 72%);
+}
+
+@layer base {
+  html {
+    background: var(--color-bg);
+  }
+  html,
+  body {
+    color: var(--color-ink);
+    overflow-x: clip;
+  }
+  body {
+    margin: 0;
+    font-size: 16px;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button {
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+  .recharts-wrapper,
+  .recharts-surface {
+    outline: none;
+    touch-action: pan-y;
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility surface {
+  background: var(--color-card);
+  border-radius: var(--radius-3xl);
+  box-shadow: var(--edge);
+}
+
+/* Le verre laisse voir ce dégradé fixe : pas de flou sur chaque carte, coûteux sur iPhone */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--wallpaper);
+}
+/* Icônes à trait fin */
+.lucide {
+  stroke-width: 1.6;
+}
+
+/* Séparateurs fins des listes groupées */
+.rows > * + * {
+  position: relative;
+}
+.rows > * + *::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: var(--inset-end, 0px);
+  left: var(--inset, 0px);
+  height: 0.5px;
+  background: var(--color-line);
+}
+.rows-inset {
+  --inset: 64px;
+  --inset-end: 8px;
+}
+
+/* Flou réservé au dock et à la zone d'état : quelques surfaces fixes, pas chaque carte */
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+}
+.dock {
+  box-shadow: var(--edge), var(--dock-shadow);
+}
+/* Le contenu défile sous l'heure et la batterie sans s'y mélanger. En app installée, iOS les écrit en blanc : bande sombre */
+.status-area {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 25;
+  height: env(safe-area-inset-top);
+  pointer-events: none;
+}
+@media (display-mode: standalone) {
+  :root[data-appearance='light'] .status-area {
+    background: #0b1722;
+  }
+}
+
+/* Curseur : --p est la part remplie, --track la couleur du remplissage */
+.slider {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--track) var(--p), var(--color-line) var(--p));
+}
+.slider::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--track) var(--p), var(--color-line) var(--p));
+}
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.5);
+}
+.slider::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff;
+}
+
+/* Tiroir : <dialog> natif, donc focus piégé et touche Échap gérés par le navigateur */
+.sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 90dvh;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  background: var(--color-pop);
+  color: var(--color-ink);
+  border-radius: var(--radius-3xl) var(--radius-3xl) 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: sheet-in 0.3s cubic-bezier(0.2, 0.9, 0.25, 1);
+  transition: transform 0.2s ease-in;
+}
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  animation: fade-in 0.2s;
+  transition: opacity 0.2s;
+}
+.sheet[data-closing] {
+  transform: translateY(100%) !important;
+}
+.sheet[data-closing]::backdrop {
+  opacity: 0;
+}
+.fade-in {
+  animation: fade-in 0.2s ease-out;
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}
