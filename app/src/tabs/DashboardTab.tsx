@@ -16,16 +16,17 @@ interface Props {
   onPeriod: (period: Period) => void
   onSelect: (id: string) => void
   onAdd: (targetId?: string) => void
+  onImport: () => void
 }
 
-export function DashboardTab({ portfolio, now, filter, onFilter, period, onPeriod, onSelect, onAdd }: Props) {
+export function DashboardTab({ portfolio, now, filter, onFilter, period, onPeriod, onSelect, onAdd, onImport }: Props) {
   const { positions } = portfolio
   const visible = filterPositions(positions, filter)
   return (
     <div className="flex flex-col gap-3">
       <FilterPills value={filter} onChange={onFilter} />
       {visible.length === 0 ? (
-        <EmptyEnvelope filter={filter} onAdd={onAdd} />
+        <EmptyEnvelope filter={filter} onAdd={onAdd} onImport={positions.length ? undefined : onImport} />
       ) : (
         <>
           <NetWorthCard portfolio={portfolio} filter={filter} period={period} now={now} onPeriod={onPeriod} />

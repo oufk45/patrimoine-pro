@@ -167,6 +167,7 @@ export default function App({ repository, assistant, cloud }: Props) {
             onPeriod={setPeriod}
             onSelect={(positionId) => setSheet({ kind: 'detail', positionId })}
             onAdd={(targetId) => setSheet({ kind: 'edit', mode: 'create', targetId })}
+            onImport={() => setSheet({ kind: 'data' })}
           />
         )}
         {state && tab === 'strategy' && (

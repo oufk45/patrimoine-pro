@@ -2,16 +2,28 @@ import { Plus } from 'lucide-react'
 import { CATALOG } from '../../data/positions'
 import type { EnvelopeFilter } from '../../types'
 
-export function EmptyEnvelope({ filter, onAdd }: { filter: EnvelopeFilter; onAdd: (targetId?: string) => void }) {
+interface Props {
+  filter: EnvelopeFilter
+  onAdd: (targetId?: string) => void
+  /** Présent quand tout le portefeuille est vide */
+  onImport?: () => void
+}
+
+export function EmptyEnvelope({ filter, onAdd, onImport }: Props) {
   return (
     <section className="surface p-5">
       <h2 className="text-lg font-semibold tracking-tight">Aucune ligne ici</h2>
       <p className="mt-1.5 text-[15px] text-muted">Créez une première ligne : elle rejoint aussitôt votre patrimoine.</p>
+      {onImport && (
+        <button type="button" onClick={onImport} className="mt-5 min-h-13 w-full rounded-2xl bg-primary font-semibold text-on-primary active:opacity-80">
+          Importer mes lignes
+        </button>
+      )}
       {filter !== 'CTO_CRYPTO' && (
         <button
           type="button"
           onClick={() => onAdd()}
-          className="mt-5 min-h-13 w-full rounded-2xl bg-primary font-semibold text-on-primary active:opacity-80"
+          className={`min-h-13 w-full rounded-2xl font-semibold active:opacity-80 ${onImport ? 'mt-3 bg-raised' : 'mt-5 bg-primary text-on-primary'}`}
         >
           Créer une ligne
         </button>
