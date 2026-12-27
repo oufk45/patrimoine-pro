@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { PlanForm } from './components/PlanForm'
+import { BudgetForm } from './components/budget/BudgetForm'
 import { DataSheet } from './components/DataSheet'
 import { EditForm, type Edit } from './components/EditForm'
 import { Header } from './components/Header'
@@ -7,7 +8,9 @@ import { PositionDetail } from './components/PositionDetail'
 import { TabBar } from './components/TabBar'
 import { Sheet } from './components/ui/Sheet'
 import { Toast } from './components/ui/Toast'
+import { useBudget } from './hooks/useBudget'
 import { usePortfolio } from './hooks/usePortfolio'
+import { monthKey, monthOf, removeDebt, removeLine, saveDebt, saveLine, setPaid } from './lib/budget'
 import { planContribution } from './lib/dca'
 import { syncPlan } from './lib/finance'
 import { newId, newOperation } from './lib/journal'
@@ -18,15 +21,16 @@ import type { CloudService, CloudSession } from './services/cloud'
 import type { PortfolioRepository } from './services/portfolioRepository'
 import { usePreference } from './services/preferences'
 import { AssistantTab } from './tabs/AssistantTab'
+import { BudgetTab } from './tabs/BudgetTab'
 import { DashboardTab } from './tabs/DashboardTab'
 import { StrategyTab } from './tabs/StrategyTab'
-import type { ChatMessage, Portfolio, SheetState } from './types'
+import type { Budget, BudgetLine, BudgetTarget, ChatMessage, Debt, Portfolio, SheetState } from './types'
 
 interface Notice {
   id: number
   text: string
-  /** État à restaurer avec « Annuler » */
-  previous?: Portfolio
+  /** Restaure l'état précédent avec « Annuler » */
+  undo?: () => Promise<void>
 }
 
 const EMPTY: Portfolio = { positions: [], operations: [] }
@@ -41,6 +45,8 @@ export default function App({ repository, assistant, cloud }: Props) {
   const { state, error, retry, commit, replaceAll } = usePortfolio(repository)
   const portfolio = state?.portfolio ?? EMPTY
   const { positions } = portfolio
+  const { budget, failed: budgetFailed, retry: retryBudget, update: updateBudget } = useBudget()
+  const [month, setMonth] = useState(() => monthKey())
 
   const [tab, setTab] = usePreference('tab')
   const [filter, setFilter] = usePreference('filter')
@@ -71,11 +77,10 @@ export default function App({ repository, assistant, cloud }: Props) {
   }, [tab])
 
   /** Enregistre, puis confirme avec « Annuler » ; en cas d'échec rien ne change à l'écran */
-  const save = async (write: () => Promise<void>, text: string, undoable = true): Promise<boolean> => {
-    const previous = undoable ? portfolio : undefined
+  const save = async (write: () => Promise<void>, text: string, undo: Notice['undo'] | null = () => replaceAll(portfolio)): Promise<boolean> => {
     try {
       await write()
-      setNotice({ id: nextId.current++, text, previous })
+      setNotice({ id: nextId.current++, text, undo: undo ?? undefined })
       return true
     } catch {
       setNotice({ id: nextId.current++, text: 'Enregistrement impossible, rien n\'a changé' })
@@ -106,6 +111,23 @@ export default function App({ repository, assistant, cloud }: Props) {
           `Apport ajouté sur ${target.name}`,
         )
   }
+
+  const undoBudget = budget ? () => updateBudget(() => budget) : null
+  const saveBudget = ({ type, id }: BudgetTarget, item: BudgetLine | Debt) =>
+    save(
+      () => updateBudget((b) => (type === 'debts' ? saveDebt(b, item as Debt) : saveLine(b, month, type, item as BudgetLine))),
+      `${item.name} ${id ? 'mis à jour' : 'ajouté'}`,
+      undoBudget,
+    )
+  const deleteBudget = ({ type, id }: BudgetTarget, name = '') =>
+    save(() => updateBudget((b) => (type === 'debts' ? removeDebt(b, id!) : removeLine(b, month, type, id!))), `${name} supprimé`, undoBudget)
+  const findBudget = (b: Budget, { type, id }: BudgetTarget) =>
+    type === 'debts' ? b.debts.find((d) => d.id === id) : monthOf(b, month)[type].find((l) => l.id === id)
+  /** Pas de confirmation : la case se décoche aussi vite */
+  const togglePaid = (id: string, paid: boolean) =>
+    updateBudget((b) => setPaid(b, month, id, paid)).catch(() =>
+      setNotice({ id: nextId.current++, text: 'Enregistrement impossible, rien n\'a changé' }),
+    )
 
   const submitPlan = (amounts: { id: string; amount: number }[]) => {
     const date = new Date().toISOString()
@@ -170,6 +192,25 @@ export default function App({ repository, assistant, cloud }: Props) {
             onImport={() => setSheet({ kind: 'data' })}
           />
         )}
+        {tab === 'budget' && budget && (
+          <BudgetTab
+            budget={budget}
+            month={month}
+            onMonth={setMonth}
+            onPaid={togglePaid}
+            onEdit={(target) => setSheet({ kind: 'budget', target })}
+            onImport={() => setSheet({ kind: 'data' })}
+          />
+        )}
+        {tab === 'budget' && !budget && budgetFailed && (
+          <section role="alert" className="surface p-5">
+            <h2 className="text-lg font-semibold tracking-tight">Budget inaccessible</h2>
+            <p className="mt-1.5 text-[15px] text-muted">Il n'a pas pu être lu sur cet appareil. Rien n'a été effacé.</p>
+            <button type="button" onClick={retryBudget} className="mt-5 min-h-13 w-full rounded-2xl bg-primary font-semibold text-on-primary active:opacity-80">
+              Réessayer
+            </button>
+          </section>
+        )}
         {state && tab === 'strategy' && (
           <StrategyTab
             dca={{
@@ -192,22 +233,29 @@ export default function App({ repository, assistant, cloud }: Props) {
         {state && tab === 'assistant' && <AssistantTab messages={messages} thinking={thinking} onAsk={ask} />}
       </main>
 
-      <TabBar active={tab} onChange={setTab} onAdd={() => state && setSheet({ kind: 'edit', mode: 'update' })} />
+      <TabBar
+        active={tab}
+        onChange={setTab}
+        addLabel={tab === 'budget' ? 'Ajouter une charge' : 'Ajout rapide'}
+        onAdd={() =>
+          tab === 'budget'
+            ? budget && setSheet({ kind: 'budget', target: { type: 'charges' } })
+            : state && setSheet({ kind: 'edit', mode: 'update' })
+        }
+      />
 
       {notice && (
         <Toast
           key={notice.id}
           text={notice.text}
           raised={tab === 'assistant'}
-          onUndo={
-            notice.previous && (() => void save(() => replaceAll(notice.previous!), 'Modification annulée', false))
-          }
+          onUndo={notice.undo && (() => void save(notice.undo!, 'Modification annulée', null))}
           onDone={() => setNotice(null)}
         />
       )}
 
       {state && sheet && (
-        <Sheet label={detail ? detail.name : sheet.kind === 'data' ? 'Réglages' : 'Ajout rapide'} onClose={() => setSheet(null)}>
+        <Sheet label={detail ? detail.name : sheet.kind === 'data' ? 'Réglages' : sheet.kind === 'budget' ? 'Budget' : 'Ajout rapide'} onClose={() => setSheet(null)}>
           {(close) =>
             detail ? (
               <PositionDetail
@@ -241,13 +289,34 @@ export default function App({ repository, assistant, cloud }: Props) {
                   return saved
                 }}
               />
+            ) : sheet.kind === 'budget' && budget ? (
+              <BudgetForm
+                type={sheet.target.type}
+                initial={findBudget(budget, sheet.target)}
+                onSave={async (item) => {
+                  const saved = await saveBudget(sheet.target, item)
+                  if (saved) close()
+                  return saved
+                }}
+                onDelete={async () => {
+                  const saved = await deleteBudget(sheet.target, findBudget(budget, sheet.target)?.name)
+                  if (saved) close()
+                  return saved
+                }}
+              />
             ) : sheet.kind === 'data' ? (
               <DataSheet
                 state={state}
+                budget={budget}
                 cloud={cloud}
                 onReadBackup={() => repository.readBackup()}
                 onReplace={async (next) => {
-                  const saved = await save(() => replaceAll(next), 'Données importées')
+                  const write = (p?: Portfolio, b?: Budget) => async () => {
+                    if (p) await replaceAll(p)
+                    if (b) await updateBudget(() => b)
+                  }
+                  const undo = write(next.portfolio && portfolio, (next.budget && budget) ?? undefined)
+                  const saved = await save(write(next.portfolio, next.budget), 'Données importées', undo)
                   if (saved) close()
                   return saved
                 }}

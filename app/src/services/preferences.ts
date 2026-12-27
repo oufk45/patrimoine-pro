@@ -36,7 +36,7 @@ const among = (...values: unknown[]) => (v: unknown) => values.includes(v)
 const VALID: { [K in keyof Preferences]: (v: any) => boolean } = {
   theme: among('auto', 'light', 'dark'),
   hidden: (v) => typeof v === 'boolean',
-  tab: among('home', 'strategy', 'assistant'),
+  tab: among('home', 'budget', 'strategy', 'assistant'),
   filter: among('ALL', 'PEA', 'CTO_CRYPTO', 'CASH'),
   period: among('1M', '6M', '1Y', 'ALL'),
   dca: (v) =>

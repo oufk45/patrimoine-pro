@@ -39,22 +39,22 @@ const ENVELOPES: Envelope[] = ['PEA', 'CTO', 'CRYPTO', 'CASH']
 const CLASSES: AssetClass[] = ['ETF', 'STOCK', 'CRYPTO', 'CASH']
 const MAX_AMOUNT = 1e12
 
-function fail(path: string, expected: string): never {
+export function fail(path: string, expected: string): never {
   throw new SchemaError(`${path} : ${expected}.`)
 }
-function object(v: unknown, path: string): Raw {
+export function object(v: unknown, path: string): Raw {
   return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Raw) : fail(path, 'objet attendu')
 }
-function list(v: unknown, path: string): unknown[] {
+export function list(v: unknown, path: string): unknown[] {
   return Array.isArray(v) ? v : fail(path, 'liste attendue')
 }
-function string(v: unknown, path: string, max: number): string {
+export function string(v: unknown, path: string, max: number): string {
   return typeof v === 'string' && v.trim() && v.length <= max ? v : fail(path, `texte de 1 à ${max} caractères attendu`)
 }
 function oneOf<T extends string>(v: unknown, allowed: readonly T[], path: string): T {
   return allowed.includes(v as T) ? (v as T) : fail(path, `valeur attendue parmi ${allowed.join(', ')}`)
 }
-function amount(v: unknown, path: string): number {
+export function amount(v: unknown, path: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > MAX_AMOUNT) return fail(path, 'montant positif attendu')
   return Math.abs(v * 100 - Math.round(v * 100)) < 1e-3 ? v : fail(path, 'deux décimales au maximum')
 }
@@ -62,7 +62,7 @@ function isoDate(v: unknown, path: string): string {
   const t = typeof v === 'string' ? Date.parse(v) : NaN
   return !Number.isNaN(t) && new Date(t).toISOString() === v ? (v as string) : fail(path, 'date ISO 8601 UTC attendue')
 }
-function unique(ids: string[], path: string) {
+export function unique(ids: string[], path: string) {
   if (new Set(ids).size !== ids.length) fail(path, 'identifiants en double')
 }
 

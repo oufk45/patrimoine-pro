@@ -19,7 +19,7 @@ export type ExposureId =
 export type EnvelopeFilter = 'ALL' | 'PEA' | 'CTO_CRYPTO' | 'CASH'
 export type Period = '1M' | '6M' | '1Y' | 'ALL'
 export type Theme = 'auto' | 'light' | 'dark'
-export type TabId = 'home' | 'strategy' | 'assistant'
+export type TabId = 'home' | 'budget' | 'strategy' | 'assistant'
 
 export interface Position {
   id: string
@@ -91,6 +91,42 @@ export interface FireInputs {
   years: number
 }
 
+/** Ligne d'un mois : revenu ou charge */
+export interface BudgetLine {
+  id: string
+  name: string
+  amount: number
+  /** Charge réglée ce mois-ci */
+  paid?: boolean
+  /** Argent mis de côté plutôt que dépensé */
+  saving?: boolean
+  /** Ponctuelle : repart à zéro le mois suivant */
+  once?: boolean
+}
+
+export interface BudgetMonth {
+  incomes: BudgetLine[]
+  charges: BudgetLine[]
+}
+
+/** Somme prêtée par un proche, à lui rendre */
+export interface Debt {
+  id: string
+  name: string
+  amount: number
+  repaid: number
+}
+
+export interface Budget {
+  version: 1
+  /** Par mois « AAAA-MM » */
+  months: Record<string, BudgetMonth>
+  debts: Debt[]
+}
+
+/** Ce que le formulaire du budget modifie ; sans `id`, une création */
+export type BudgetTarget = { type: keyof BudgetMonth | 'debts'; id?: string }
+
 export type MessageBlock =
   | { type: 'text'; text: string }
   | { type: 'rows'; rows: { label: string; value: string; share?: number }[] }
@@ -109,3 +145,4 @@ export type SheetState =
   | { kind: 'edit'; mode: EditMode; targetId?: string }
   | { kind: 'plan' }
   | { kind: 'data' }
+  | { kind: 'budget'; target: BudgetTarget }

@@ -42,6 +42,7 @@ Sans `.env`, l'app reste locale. Avec, elle démarre vide : importez votre expor
 | `src/services/portfolioRepository.ts` | Contrat de stockage, seule dépendance de l'UI |
 | `src/services/localRepository.ts` | Implémentation IndexedDB, repli en mémoire |
 | `src/services/schema.ts` | Version du schéma, migrations, validation stricte |
+| `src/services/budgetStore.ts` | Budget mensuel : validation et stockage IndexedDB |
 | `src/services/assistant.ts` | Contrat de l'assistant et analyses locales, à remplacer par une Edge Function |
 | `src/lib/portfolioSummary.ts` | Résumé structuré du portefeuille, doublons ETF |
 | `src/lib/worldGeometry.ts` | Carte : d3-geo, TopoJSON world-atlas, codes ISO |
@@ -61,9 +62,15 @@ Toutes les couleurs sont dans `src/index.css` : `@theme` (sombre, par défaut) e
 - `applyChange` est le seul endroit où une position change.
 - Pour changer la forme des données : incrémenter `SCHEMA_VERSION` et ajouter `MIGRATIONS[ancienne version]`.
 
+## Budget
+
+- Un mois jamais ouvert reprend le précédent : charges décochées, lignes ponctuelles à zéro. Il n'est enregistré qu'à la première modification (`monthOf`).
+- L'export JSON contient le budget (`budget`). Un fichier sans `positions` ne remplace que le budget ; un ancien export n'y touche pas.
+
 ## Limites
 
 - Les investis de la crypto et du CTO sont déduits d'un pourcentage affiché, au centime près environ.
 - La décomposition des ETF par pays (`src/data/exposure.ts`) est approximative et figée : à réviser une ou deux fois par an.
 - Un compte supprimé côté Supabase efface aussi ses données ; exportez avant.
+- Le budget n'est pas synchronisé par Supabase : il reste sur l'appareil.
 - L'assistant suit des règles locales, sans modèle d'IA.

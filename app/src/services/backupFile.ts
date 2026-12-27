@@ -1,5 +1,7 @@
-import type { Portfolio } from '../types'
-import { parseDocument, SchemaError, toDocument } from './schema'
+import { isEmptyBudget } from '../lib/budget'
+import type { Budget, Portfolio } from '../types'
+import { parseBudget } from './budgetStore'
+import { APP_MARK, parseDocument, SchemaError, toDocument } from './schema'
 
 const MAX_BYTES = 5_000_000
 
@@ -39,11 +41,18 @@ async function saveJson(data: unknown, name: string): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-export const exportPortfolio = (portfolio: Portfolio) => saveJson(toDocument(portfolio), 'patrimoinepro')
+/** Contenu d'un fichier : le portefeuille, le budget, ou les deux. Ce qui est absent n'est pas touché à l'import */
+export interface ImportedFile {
+  portfolio?: Portfolio
+  budget?: Budget
+}
+
+export const exportData = (portfolio: Portfolio, budget: Budget | null) =>
+  saveJson({ ...toDocument(portfolio), ...(budget && !isEmptyBudget(budget) && { budget }) }, 'patrimoinepro')
 export const exportBackup = (raw: unknown) => saveJson(raw, 'patrimoinepro-secours')
 
 /** Lit et valide entièrement un fichier, sans rien modifier */
-export async function readPortfolioFile(file: File): Promise<Portfolio> {
+export async function readImportFile(file: File): Promise<ImportedFile> {
   if (file.size > MAX_BYTES) throw new SchemaError('Fichier trop volumineux (5 Mo au maximum).')
   let raw: unknown
   try {
@@ -51,5 +60,10 @@ export async function readPortfolioFile(file: File): Promise<Portfolio> {
   } catch {
     throw new SchemaError('Ce fichier n\'est pas un JSON valide.')
   }
-  return parseDocument(raw)
+  const { app, positions, budget } = (raw ?? {}) as { app?: unknown; positions?: unknown; budget?: unknown }
+  if (app === APP_MARK && budget !== undefined) {
+    const parsed = parseBudget(budget)
+    return positions === undefined ? { budget: parsed } : { portfolio: parseDocument(raw), budget: parsed }
+  }
+  return { portfolio: parseDocument(raw) }
 }

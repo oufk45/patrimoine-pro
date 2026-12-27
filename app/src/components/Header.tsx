@@ -10,6 +10,7 @@ export function Header({ tab, state, onOpenData }: { tab: TabId; state: Portfoli
   const hour = new Date().getHours()
   const titles: Record<TabId, string> = {
     home: hour >= 18 || hour < 5 ? 'Bonsoir' : 'Bonjour',
+    budget: 'Budget',
     strategy: 'Stratégie',
     assistant: 'Assistant',
   }

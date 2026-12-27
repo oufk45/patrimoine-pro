@@ -4,33 +4,34 @@ import { usePrivacy } from '../context/PrivacyContext'
 import { useOnline } from '../hooks/usePortfolio'
 import { formatStamp } from '../lib/format'
 import { totalValue } from '../lib/portfolio'
-import { exportBackup, exportPortfolio, readPortfolioFile } from '../services/backupFile'
+import { exportBackup, exportData, readImportFile, type ImportedFile } from '../services/backupFile'
 import { applyTheme } from '../services/appearance'
 import { usePreference } from '../services/preferences'
 import type { CloudService, CloudSession } from '../services/cloud'
 import type { PortfolioState } from '../services/portfolioRepository'
-import type { Portfolio } from '../types'
+import type { Budget, Portfolio } from '../types'
 import { AccountSection } from './AccountSection'
 import { Segmented } from './ui/Segmented'
 import { storageLabel } from './StorageStatus'
 
 interface Props {
   state: PortfolioState
+  budget: Budget | null
   /** Absent quand Supabase n'est pas configuré */
   cloud?: { service: CloudService; session: CloudSession }
   onReadBackup: () => Promise<unknown>
   /** Renvoie false si l'enregistrement a échoué */
-  onReplace: (portfolio: Portfolio) => Promise<boolean>
+  onReplace: (next: ImportedFile) => Promise<boolean>
 }
 
 const isCancel = (error: unknown) => error instanceof DOMException && error.name === 'AbortError'
 const BUTTON = 'flex min-h-14 w-full items-center gap-3 rounded-2xl bg-raised px-4 text-left font-semibold active:opacity-80'
 
-export function DataSheet({ state, cloud, onReadBackup, onReplace }: Props) {
+export function DataSheet({ state, budget, cloud, onReadBackup, onReplace }: Props) {
   const { eur } = usePrivacy()
   const online = useOnline()
   const input = useRef<HTMLInputElement>(null)
-  const [preview, setPreview] = useState<{ name: string; portfolio: Portfolio } | null>(null)
+  const [preview, setPreview] = useState<{ name: string; file: ImportedFile } | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const current = state.portfolio
@@ -51,7 +52,7 @@ export function DataSheet({ state, cloud, onReadBackup, onReplace }: Props) {
     if (!file) return
     setError('')
     try {
-      setPreview({ name: file.name, portfolio: await readPortfolioFile(file) })
+      setPreview({ name: file.name, file: await readImportFile(file) })
     } catch (err) {
       setPreview(null)
       setError(`Import refusé. ${err instanceof Error ? err.message : 'Fichier illisible.'}`)
@@ -59,22 +60,35 @@ export function DataSheet({ state, cloud, onReadBackup, onReplace }: Props) {
   }
 
   if (preview) {
-    const next = preview.portfolio
+    const { portfolio, budget: nextBudget } = preview.file
+    const next = portfolio ?? current
     const names = (from: Portfolio, against: Portfolio) => {
       const ids = new Set(against.positions.map((p) => p.id))
       return from.positions.filter((p) => !ids.has(p.id)).map((p) => p.name)
     }
     const added = names(next, current)
     const removed = names(current, next)
+    const months = (b?: Budget | null) => Object.keys(b?.months ?? {}).length
     const rows = [
-      ['Patrimoine', eur(totalValue(current.positions)), eur(totalValue(next.positions))],
-      ['Lignes', current.positions.length, next.positions.length],
-      ['Opérations', current.operations.length, next.operations.length],
+      ...(portfolio
+        ? [
+            ['Patrimoine', eur(totalValue(current.positions)), eur(totalValue(next.positions))],
+            ['Lignes', current.positions.length, next.positions.length],
+            ['Opérations', current.operations.length, next.operations.length],
+          ]
+        : []),
+      ...(nextBudget
+        ? [
+            ['Mois de budget', months(budget), months(nextBudget)],
+            ['Sommes à rendre', budget?.debts.length ?? 0, nextBudget.debts.length],
+          ]
+        : []),
     ]
     return (
       <div>
-        <h2 className="flex min-h-11 items-center pr-14 text-xl font-semibold tracking-tight">Remplacer vos données ?</h2>
+        <h2 className="flex min-h-11 items-center pr-14 text-xl font-semibold tracking-tight">{portfolio ? 'Remplacer vos données ?' : 'Remplacer votre budget ?'}</h2>
         <p className="mt-1 text-[15px] break-words text-muted">{preview.name}</p>
+        {!portfolio && <p className="mt-1 text-[15px] text-muted">Vos positions ne changent pas.</p>}
         <table className="mt-5 w-full text-[15px] tabular-nums">
           <thead className="text-[13px] text-muted">
             <tr>
@@ -105,7 +119,7 @@ export function DataSheet({ state, cloud, onReadBackup, onReplace }: Props) {
             disabled={busy}
             onClick={async () => {
               setBusy(true)
-              if (!(await onReplace(next))) {
+              if (!(await onReplace(preview.file))) {
                 setBusy(false)
                 setError('Enregistrement impossible : vos données actuelles sont intactes.')
               }
@@ -154,7 +168,7 @@ export function DataSheet({ state, cloud, onReadBackup, onReplace }: Props) {
       {state.warning && <p className="mt-3 text-[15px] text-loss">{state.warning}</p>}
       {cloud && <AccountSection {...cloud} />}
       <div className="mt-4 flex flex-col gap-3">
-        <button type="button" className={BUTTON} onClick={() => attempt(() => exportPortfolio(current), 'Export impossible sur cet appareil.')}>
+        <button type="button" className={BUTTON} onClick={() => attempt(() => exportData(current, budget), 'Export impossible sur cet appareil.')}>
           <Download size={20} aria-hidden /> Exporter en JSON
         </button>
         <button type="button" className={BUTTON} onClick={() => input.current?.click()}>
@@ -170,7 +184,7 @@ export function DataSheet({ state, cloud, onReadBackup, onReplace }: Props) {
       {error && <p role="alert" className="mt-4 text-[15px] font-medium text-loss">{error}</p>}
       <p className="mt-4 text-[13px] text-muted">
         {state.mode === 'remote'
-          ? 'Vos données sont enregistrées sur votre compte, avec une copie sur cet appareil.'
+          ? 'Vos positions sont enregistrées sur votre compte, avec une copie sur cet appareil. Le budget reste sur cet appareil : exportez-le régulièrement.'
           : 'Vos données restent sur cet appareil et le navigateur peut les effacer : exportez-les régulièrement.'}{' '}
         Le fichier exporté contient vos montants en clair.
       </p>

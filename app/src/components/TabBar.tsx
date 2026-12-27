@@ -1,8 +1,9 @@
-import { ChartNoAxesCombined, House, Plus, Sparkles, type LucideIcon } from 'lucide-react'
+import { ChartNoAxesCombined, House, Plus, ReceiptText, Sparkles, type LucideIcon } from 'lucide-react'
 import type { TabId } from '../types'
 
 const TABS: { id: TabId; label: string; Icon: LucideIcon }[] = [
   { id: 'home', label: 'Accueil', Icon: House },
+  { id: 'budget', label: 'Budget', Icon: ReceiptText },
   { id: 'strategy', label: 'Stratégie', Icon: ChartNoAxesCombined },
   { id: 'assistant', label: 'Assistant', Icon: Sparkles },
 ]
@@ -10,15 +11,17 @@ const TABS: { id: TabId; label: string; Icon: LucideIcon }[] = [
 interface Props {
   active: TabId
   onChange: (tab: TabId) => void
+  /** Nom lu par VoiceOver : le « + » dépend de l'onglet */
+  addLabel: string
   onAdd: () => void
 }
 
-/** Quatre colonnes égales dans un même conteneur : le « + » est centré sur le même axe que les onglets */
-export function TabBar({ active, onChange, onAdd }: Props) {
+/** Cinq colonnes égales dans un même conteneur : le « + » est centré sur le même axe que les onglets */
+export function TabBar({ active, onChange, addLabel, onAdd }: Props) {
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(env(safe-area-inset-bottom)+12px)]">
       <div className="glass dock pointer-events-auto mx-auto flex h-16 max-w-[448px] items-center rounded-full px-1.5">
-        <nav aria-label="Navigation principale" className="flex h-13 flex-3">
+        <nav aria-label="Navigation principale" className="flex h-13 flex-4">
           {TABS.map(({ id, label, Icon }) => {
             const current = id === active
             return (
@@ -41,7 +44,7 @@ export function TabBar({ active, onChange, onAdd }: Props) {
           <button
             type="button"
             onClick={onAdd}
-            aria-label="Ajout rapide"
+            aria-label={addLabel}
             className="grid size-12 place-items-center rounded-full bg-primary text-on-primary transition-transform active:scale-92"
           >
             <Plus size={24} />

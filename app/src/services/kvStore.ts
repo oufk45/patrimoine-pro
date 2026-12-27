@@ -1,4 +1,4 @@
-/** Petit stockage clé → valeur sur IndexedDB, pour la session et le cache Supabase */
+/** Petit stockage clé → valeur sur IndexedDB, pour la session, le cache Supabase et le budget */
 const DB_NAME = 'patrimoinepro-cloud'
 const STORE = 'kv'
 
